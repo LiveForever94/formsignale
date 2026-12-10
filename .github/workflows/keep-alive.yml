@@ -1,0 +1,36 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Läuft täglich um 6:00 Uhr morgens (UTC)
+    - cron: '0 6 * * *'
+  workflow_dispatch: # erlaubt manuelles Auslösen über den "Actions"-Tab zum Testen
+
+permissions:
+  contents: write # wird für den automatischen Commit unten benötigt
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo auschecken
+        uses: actions/checkout@v4
+
+      - name: Supabase anpingen
+        run: |
+          curl -s -o /dev/null -w "Status: %{http_code}\n" \
+            "https://vcoutgfdphaisxbhswvo.supabase.co/rest/v1/formsignale?select=location_name&limit=1" \
+            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZjb3V0Z2ZkcGhhaXN4Ymhzd3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1ODYwMjgsImV4cCI6MjA5ODE2MjAyOH0.fHHYFEfJFtahguVM0XBjn8dcM6-WX89Uaz_VtyYdpfM" \
+            -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZjb3V0Z2ZkcGhhaXN4Ymhzd3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI1ODYwMjgsImV4cCI6MjA5ODE2MjAyOH0.fHHYFEfJFtahguVM0XBjn8dcM6-WX89Uaz_VtyYdpfM"
+
+      - name: Repo "aktiv" halten (verhindert Abschaltung des Workflows nach 60 Tagen ohne Commits)
+        run: |
+          mkdir -p .github
+          date -u "+%Y-%m-%d %H:%M UTC" > .github/keepalive-timestamp.txt
+          git config user.name "Keep-Alive Bot"
+          git config user.email "actions@github.com"
+          git add .github/keepalive-timestamp.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Keep-Alive: Supabase angepingt"
+            git push
+          fi
